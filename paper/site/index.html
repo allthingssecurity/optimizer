@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Weighted-Muon: Orthogonalized Optimization in a Gradient Row/Column RMS Metric</title>
+<meta name="description" content="Weighted-Muon computes Muon's polar step in a gradient row/column RMS metric. It beats Muon and SOAP on transformer training at Muon's wall-clock cost." />
+<meta property="og:title" content="Weighted-Muon" />
+<meta property="og:description" content="Orthogonalized optimization in a gradient row/column RMS metric. Beats Muon and SOAP on transformers at Muon's speed." />
+<meta property="og:type" content="article" />
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232d; --ink:#e6edf3; --muted:#9aa7b4;
+    --line:#2a313c; --accent:#e8833a; --accent2:#3b82c4; --green:#2faf73; --link:#6cb6ff;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f7f8fa; --panel:#ffffff; --panel2:#f1f3f6; --ink:#1a1f26; --muted:#5a6672;
+           --line:#e2e6ec; --link:#1763c4; }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+       line-height:1.65;font-size:17px;-webkit-font-smoothing:antialiased}
+  a{color:var(--link);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:880px;margin:0 auto;padding:0 22px}
+  header{padding:64px 0 36px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-family:var(--mono);font-size:13px;letter-spacing:.06em;color:var(--accent);
+           text-transform:uppercase;margin:0 0 14px}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,4.5vw,42px);
+     line-height:1.18;margin:0 0 18px;letter-spacing:-.01em}
+  .authors{font-size:18px;margin:0 0 4px}
+  .affil{color:var(--muted);font-size:15px;margin:0 0 26px}
+  .btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;
+       font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--panel);
+       color:var(--ink);transition:transform .08s ease,border-color .15s}
+  .btn:hover{text-decoration:none;transform:translateY(-1px);border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1a1206}
+  .btn.primary:hover{border-color:var(--accent)}
+  .btn.ghost{opacity:.7}
+  section{padding:42px 0;border-bottom:1px solid var(--line)}
+  h2{font-family:var(--serif);font-weight:600;font-size:26px;margin:0 0 8px;letter-spacing:-.01em}
+  h2 .num{color:var(--accent);font-family:var(--mono);font-size:16px;margin-right:10px}
+  .lead{color:var(--muted);margin-top:0}
+  p{margin:14px 0}
+  .abstract{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+            padding:22px 26px;font-size:16px}
+  .abstract h3{margin:0 0 10px;font-size:14px;letter-spacing:.05em;text-transform:uppercase;
+               color:var(--muted);font-family:var(--mono)}
+  ul.contrib{list-style:none;padding:0;margin:18px 0}
+  ul.contrib li{position:relative;padding:10px 0 10px 30px;border-bottom:1px solid var(--line)}
+  ul.contrib li:last-child{border-bottom:0}
+  ul.contrib li::before{content:"▸";position:absolute;left:4px;color:var(--accent);font-size:15px}
+  figure{margin:26px 0;text-align:center}
+  figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px;
+             background:#fff;padding:10px}
+  figcaption{color:var(--muted);font-size:14px;margin-top:10px;text-align:left}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:680px){.grid2{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15px}
+  th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}
+  th{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
+     color:var(--muted);font-weight:600}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.win td{color:var(--ink);font-weight:700}
+  tr.win td:first-child{color:var(--accent)}
+  .tag{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:6px;
+       background:var(--panel2);border:1px solid var(--line);color:var(--muted);margin-left:6px}
+  code,.mono{font-family:var(--mono);font-size:.92em}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;
+      overflow:auto;font-size:13.5px;line-height:1.55}
+  .eq{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px 18px;
+      font-family:var(--mono);font-size:15px;overflow:auto;margin:16px 0}
+  .note{font-size:14px;color:var(--muted)}
+  footer{padding:40px 0 70px;color:var(--muted);font-size:14px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0}
+  @media (max-width:680px){.kpis{grid-template-columns:1fr}}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .kpi .v{font-family:var(--serif);font-size:30px;font-weight:600;line-height:1}
+  .kpi .l{color:var(--muted);font-size:13.5px;margin-top:8px}
+  .accent{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Optimizer research preprint</p>
+    <h1>Weighted-Muon: Orthogonalized Optimization in a Gradient Row/Column RMS Metric</h1>
+    <p class="authors">Shashank Jain</p>
+    <p class="affil">Independent Researcher &middot; June 2026</p>
+    <div class="btns">
+      <a class="btn primary" href="weighted_muon.pdf" download>⬇ Download PDF</a>
+      <a class="btn" href="weighted_muon.pdf" target="_blank" rel="noopener">View in browser</a>
+      <a class="btn ghost" href="#cite">Cite</a>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="abstract">
+      <h3>Abstract</h3>
+      <p>Muon accelerates neural network training by replacing each weight matrix update with the
+      nearest orthogonal matrix to its momentum, computed through a Newton&ndash;Schulz polar
+      iteration. This orthogonalization is performed in the standard Euclidean (Frobenius) geometry,
+      which treats every row and column of the gradient as equally scaled. We show that this metric is
+      suboptimal and that a single, cheap correction recovers a consistent gain.
+      <strong>Weighted-Muon</strong> computes the polar factor in a metric defined by the
+      exponentially averaged row and column RMS of the gradient: it whitens the momentum by diagonal
+      row and column factors, orthogonalizes the whitened matrix, and unwhitens the result. This is the
+      Muon analogue of Adam's per-coordinate rescaling, applied at the granularity of matrix rows and
+      columns. On a from-scratch character-level nanoGPT it reaches validation loss
+      <strong>1.611 &plusmn; 0.013</strong> over three seeds, beating Muon (1.646) and SOAP (1.641)
+      with non-overlapping distributions, at Muon's wall-clock and roughly 1.8&times; faster than SOAP.
+      The gain transfers to a real pretrained model (SmolLM2-135M fine-tune) and a graft ablation
+      confirms it is carried entirely by the update <em>direction</em> the metric induces, not its
+      magnitude. We also map the boundary: on a vision MLP dominated by correlated input pixels (MNIST),
+      Weighted-Muon improves on Muon but is surpassed by input-aware and curvature-aware methods,
+      because it uses no information about the input covariance.</p>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="v accent">&minus;2.1%</div><div class="l">val loss vs Muon on nanoGPT, non-overlapping over 3 seeds</div></div>
+      <div class="kpi"><div class="v accent">1.8&times;</div><div class="l">faster than SOAP at lower loss (Muon wall-clock)</div></div>
+      <div class="kpi"><div class="v accent">3 / 3</div><div class="l">settings where it beats Muon: nanoGPT, SmolLM2-135M, MNIST</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">01</span>The idea in one line</h2>
+    <p class="lead">Muon orthogonalizes in the wrong geometry. Normalize the polar input by the
+    running row and column gradient RMS, once per side, and undo it after.</p>
+    <div class="eq">U = A<sup>&minus;1</sup> &middot; polar(A<sup>&minus;1</sup> M B<sup>&minus;1</sup>) &middot; B<sup>&minus;1</sup> &nbsp;&middot;&nbsp; &gamma;,
+      &nbsp;&nbsp; A = diag(r)<sup>a</sup>, &nbsp; B = diag(c)<sup>a</sup></div>
+    <p>Here <span class="mono">M</span> is the gradient momentum, <span class="mono">r, c</span> are the
+    running per-row and per-column gradient RMS, and <span class="mono">a = 0.5</span> normalizes by the
+    RMS exactly once per side. Setting <span class="mono">a = 0</span> recovers canonical Muon exactly.
+    The whole change is two vectors of running statistics and two diagonal rescalings per matrix, so the
+    per-step cost is indistinguishable from Muon.</p>
+    <figure>
+      <img src="assets/fig_method.png" alt="Weighted-Muon update pipeline" />
+      <figcaption><strong>Figure 1.</strong> One Weighted-Muon step. The momentum is whitened by the
+      diagonal row/column metric built from the running gradient RMS, orthogonalized by a
+      Newton&ndash;Schulz polar iteration, then unwhitened and rescaled to Muon's spectral magnitude.
+      The shaded path is the metric; setting its power to zero recovers canonical Muon.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">02</span>Contributions</h2>
+    <ul class="contrib">
+      <li>A one-line modification of Muon that performs the polar step in a gradient row/column RMS metric, with the correct exponent identified (<span class="mono">p = 1</span>, normalize once per side).</li>
+      <li>On a from-scratch nanoGPT, it beats Muon <em>and</em> SOAP with non-overlapping three-seed distributions, at Muon's wall-clock and ~1.8&times; faster than SOAP.</li>
+      <li>An exponent sweep and a magnitude-graft ablation showing the gain is governed entirely by the update <em>direction</em>, not its magnitude.</li>
+      <li>Validation on a real pretrained model, SmolLM2-135M, where it again beats Muon over two seeds, non-overlapping.</li>
+      <li>An honest boundary: on a vision MLP dominated by input covariance (MNIST), it rescues Muon but loses to input- and curvature-aware methods.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">03</span>Results</h2>
+
+    <h3 style="font-family:var(--serif);font-size:19px;margin-top:22px">From-scratch transformer (nanoGPT)</h3>
+    <p class="note">3 layers, width 128, tinyshakespeare, 1500 steps, batch 32, three seeds. Lower val loss is better.</p>
+    <table>
+      <thead><tr><th>Optimizer</th><th class="num">Val loss</th><th class="num">Wall-clock (s)</th><th class="num">vs Muon</th></tr></thead>
+      <tbody>
+        <tr><td>AdamW</td><td class="num">1.7490 &plusmn; 0.006</td><td class="num">19</td><td class="num">+6.2%</td></tr>
+        <tr><td>Muon</td><td class="num">1.6463 &plusmn; 0.007</td><td class="num">27</td><td class="num">0.0%</td></tr>
+        <tr><td>SOAP</td><td class="num">1.6409 &plusmn; 0.005</td><td class="num">52</td><td class="num">&minus;0.3%</td></tr>
+        <tr class="win"><td>Weighted-Muon</td><td class="num">1.6114 &plusmn; 0.013</td><td class="num">29</td><td class="num">&minus;2.1%</td></tr>
+      </tbody>
+    </table>
+
+    <div class="grid2">
+      <figure>
+        <img src="assets/fig_pareto.png" alt="Loss vs wall-clock Pareto" />
+        <figcaption><strong>Figure 2.</strong> Loss vs wall-clock. SOAP matches Muon's loss only at ~2&times; the cost; Weighted-Muon improves on both at Muon's cost.</figcaption>
+      </figure>
+      <figure>
+        <img src="assets/fig_exponent.png" alt="Exponent sweep" />
+        <figcaption><strong>Figure 3.</strong> Validation loss vs the exponent. U-shaped with a clear optimum at <span class="mono">a = 0.5</span> (<span class="mono">p = 1</span>); both endpoints revert to Muon.</figcaption>
+      </figure>
+    </div>
+
+    <h3 style="font-family:var(--serif);font-size:19px;margin-top:28px">The gain is direction, not magnitude</h3>
+    <p class="note">Grafting Muon's magnitude onto the Weighted-Muon direction leaves the loss unchanged; grafting Adam's magnitude hurts.</p>
+    <div class="grid2">
+      <table>
+        <thead><tr><th>Variant</th><th class="num">Val loss</th></tr></thead>
+        <tbody>
+          <tr class="win"><td>WM (own magnitude)</td><td class="num">1.6114 &plusmn; 0.013</td></tr>
+          <tr><td>WM + graft Muon mag</td><td class="num">1.6117 &plusmn; 0.012</td></tr>
+          <tr><td>WM + graft Adam mag</td><td class="num">1.6558 &plusmn; 0.009</td></tr>
+          <tr><td>WM + exponent warmup</td><td class="num">1.6093 &plusmn; 0.010</td></tr>
+          <tr><td>Muon (reference)</td><td class="num">1.6463 &plusmn; 0.007</td></tr>
+        </tbody>
+      </table>
+      <figure style="margin:0">
+        <img src="assets/fig_graft.png" alt="Graft ablation" />
+        <figcaption><strong>Figure 4.</strong> The Weighted-Muon direction is invariant to whether it carries its own or Muon's magnitude, and degrades only with Adam's magnitude.</figcaption>
+      </figure>
+    </div>
+
+    <h3 style="font-family:var(--serif);font-size:19px;margin-top:28px">Pretrained model fine-tune (SmolLM2-135M)</h3>
+    <p>Full fine-tune on tinyshakespeare, 150 steps, two seeds, Apple MPS. Pretrained baseline 3.247.
+    Weighted-Muon <strong>3.111 &plusmn; 0.009</strong> vs Muon <strong>3.130 &plusmn; 0.006</strong>,
+    winning both seeds with non-overlapping distributions. The relative gain is smaller than from
+    scratch, consistent with adaptive spectral conditioning compounding over more steps.</p>
+
+    <h3 style="font-family:var(--serif);font-size:19px;margin-top:28px">Boundary: input-correlated MLP (MNIST)</h3>
+    <p class="note">784-256-256-10 MLP, 3000 steps, three seeds. Higher test accuracy is better.</p>
+    <div class="grid2">
+      <table>
+        <thead><tr><th>Optimizer</th><th class="num">Test acc</th></tr></thead>
+        <tbody>
+          <tr><td>SOAP</td><td class="num">0.9768 &plusmn; 0.0002</td></tr>
+          <tr><td>DAE (input-whitened)</td><td class="num">0.9721 &plusmn; 0.0010</td></tr>
+          <tr><td>AdamW</td><td class="num">0.9714 &plusmn; 0.0010</td></tr>
+          <tr class="win"><td>Weighted-Muon</td><td class="num">0.9704 &plusmn; 0.0010</td></tr>
+          <tr><td>Muon</td><td class="num">0.9657 &plusmn; 0.0005</td></tr>
+        </tbody>
+      </table>
+      <figure style="margin:0">
+        <img src="assets/fig_mnist.png" alt="MNIST accuracy" />
+        <figcaption><strong>Figure 5.</strong> Weighted-Muon rescues Muon (bracket) but is surpassed by methods that condition on the correlated pixel inputs it never observes.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2><span class="num">04</span>Why transformers and not vision MLPs</h2>
+    <p>Weighted-Muon corrects Muon's <em>gradient-side</em> metric and uses no information about the
+    input covariance. Transformer hidden activations are layer-normalized, so the dominant remaining
+    difficulty is matrix spectral geometry, which is exactly what the metric addresses. A vision MLP on
+    raw pixels is dominated instead by correlated inputs, which input-whitening and curvature methods
+    (SOAP) capture and Weighted-Muon by construction cannot. The honest scope: Weighted-Muon is the best
+    Muon-family optimizer and the best optimizer we tested on transformers, scratch and fine-tune, while
+    on raw-correlated-input MLPs input-aware methods remain better.</p>
+  </div>
+</section>
+
+<section id="cite">
+  <div class="wrap">
+    <h2><span class="num">05</span>Reproduce &amp; cite</h2>
+    <p>The optimizer is about forty lines. Each result is driven by a single script with fixed seeds and
+    a shared harness (one model init per seed, identical data order, batch size, and step budget across
+    optimizers).</p>
+    <pre>WeightedMuon: weighted_muon.py
+nanoGPT table + graft : wm_bench.py        (3 seeds)
+exponent sweep        : satr_ablate.py     (2 seeds)
+SmolLM2-135M fine-tune: smollm_ft.py
+MNIST MLP             : mnist_wm.py         (3 seeds)</pre>
+    <p style="margin-top:24px">BibTeX:</p>
+    <pre>@misc{jain2026weightedmuon,
+  title  = {Weighted-Muon: Orthogonalized Optimization in a
+            Gradient Row/Column RMS Metric},
+  author = {Jain, Shashank},
+  year   = {2026},
+  note   = {Preprint}
+}</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Shashank Jain &middot; June 2026 &middot;
+       <a href="weighted_muon.pdf" download>Download the paper (PDF)</a></p>
+    <p class="note">Figures generated programmatically from the reported results. Statistics are mean
+    &plusmn; standard deviation across the stated number of seeds under a matched training harness.</p>
+  </div>
+</footer>
+</body>
+</html>

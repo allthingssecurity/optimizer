@@ -1,0 +1,46 @@
+{
+  "nanogpt_matched": {
+    "desc": "char-level nanoGPT, tinyshakespeare, 3L-128d, 1500 steps, 3 seeds, val loss (lower better) + wall-clock seconds",
+    "rows": [
+      {"name": "AdamW",          "mean": 1.7490, "sd": 0.006, "sec": 19},
+      {"name": "Muon",           "mean": 1.6463, "sd": 0.007, "sec": 27},
+      {"name": "SOAP",           "mean": 1.6409, "sd": 0.005, "sec": 52},
+      {"name": "Weighted-Muon",  "mean": 1.6114, "sd": 0.013, "sec": 29}
+    ]
+  },
+  "exponent_sweep": {
+    "desc": "nanoGPT, 2 seeds, val loss vs second-moment exponent a (RMS exponent p=2a). a=0 == canonical Muon. both-sided.",
+    "a":   [0.0,   0.125, 0.25,  0.5,   0.75,  1.0],
+    "val": [1.642, 1.630, 1.624, 1.602, 1.616, 1.647],
+    "val_sd_at_opt": 0.003,
+    "row_only_at_0p5": 1.615,
+    "both_at_0p5": 1.602
+  },
+  "graft_ablation": {
+    "desc": "nanoGPT, 3 seeds. Separates WM direction from update magnitude.",
+    "rows": [
+      {"name": "WM (own mag)",        "mean": 1.6114, "sd": 0.013},
+      {"name": "WM + graft-Muon mag", "mean": 1.6117, "sd": 0.012},
+      {"name": "WM + graft-Adam mag", "mean": 1.6558, "sd": 0.009},
+      {"name": "WM + a-warmup(50)",   "mean": 1.6093, "sd": 0.010}
+    ]
+  },
+  "smollm_ft": {
+    "desc": "SmolLM2-135M full fine-tune, tinyshakespeare, MPS, 150 steps, 2 seeds, val loss. Pretrained baseline 3.247.",
+    "pretrained": 3.247,
+    "rows": [
+      {"name": "Muon",          "mean": 3.1298, "sd": 0.006},
+      {"name": "Weighted-Muon", "mean": 3.1110, "sd": 0.009}
+    ]
+  },
+  "mnist_matched": {
+    "desc": "MNIST MLP 784-256-256-10, 3000 steps, 3 seeds, test accuracy (higher better).",
+    "rows": [
+      {"name": "SOAP",          "mean": 0.9768, "sd": 0.0002},
+      {"name": "DAE",           "mean": 0.9721, "sd": 0.0010},
+      {"name": "AdamW",         "mean": 0.9714, "sd": 0.0010},
+      {"name": "Weighted-Muon", "mean": 0.9704, "sd": 0.0010},
+      {"name": "Muon",          "mean": 0.9657, "sd": 0.0005}
+    ]
+  }
+}
